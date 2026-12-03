@@ -10,7 +10,7 @@
 
 - [x] AUDIT-P2-2 [P2] `ATLAS_TRUST_FORWARDED_FOR=1` 信任的是 XFF 最左(客户端可伪造)条目 — 已修 commit 3a36662:extractIP 改取 XFF **最右**非空条目(追加型代理下即最内可信跳自报的真实客户端地址,客户端自报值留在最左被跳过);直连场景伪造 `X-Forwarded-For: 白名单IP` 不再能骗过白名单与限流桶键;X-Real-IP 单值语义保留(可信代理覆写);空/全逗号头回退 socket 地址;新增 TestExtractIPTakesRightmostXFFEntry(4 形态 + 2 空边界),security.md en/zh env 表写明解析规则
 
-- [ ] AUDIT-P2-3 [P2] registry/public 口请求体无上限:可信但会出错的调用方可内存放大
+- [x] AUDIT-P2-3 [P2] registry/public 口请求体无上限:可信但会出错的调用方可内存放大 — 已修 commit 750de9a:新增 BodyCapMiddleware(默认 1 MiB,超限 413 `PAYLOAD_TOO_LARGE`,限内请求体原样回注,limit=0 可关),挂 registry+public 两口(Admin 口沿用审计中间件 2 MiB 上限);413 错误码行 api.md en/zh 改写覆盖两口两档;bodycap_test 3 例(超限拒/限内全量透传/0 关限);go build/vet/lint 0 issues、httpapi+cmd/atlas 包绿、docs build exit 0
 
 - [ ] AUDIT-P3-1 [P3] 注释宣称代码不具备的安全性质
 
