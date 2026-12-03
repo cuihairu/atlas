@@ -14,7 +14,7 @@
 
 - [x] AUDIT-P3-1 [P3] 注释宣称代码不具备的安全性质 — 已修 commit f984178:选「真实现」路线而非改措辞——新增 constantTimeLookup 对每个已配置凭据走 `subtle.ConstantTimeCompare`(无短路,时序不泄漏命中项),AdminAuth API key 与 RegistryAuth 服务 token 两处查找一并换掉(注释宣称的性质现为代码事实);测试 TestConstantTimeLookup 7 形态(3 命中/1 未配置/空串/大小写敏感/短变体)+ 空集必拒;make lint 0 issues、httpapi 包绿
 
-- [ ] AUDIT-P3-2 [P3] README:169 "50 business endpoints" vs 实测 55
+- [x] AUDIT-P3-2 [P3] README:169 "50 business endpoints" vs 实测 55 — 已修 commit d461d1c:README.md / README.zh.md 双镜像改为 55 个 REST 端点(`internal/httpapi` 注册的 method+path 去重计数);并按报告「纳入例行复检」建议新增 TestReadmeEndpointCountsMatchSurface——直接解析 en/zh README 声称数并与 handlers.go 实际注册数比对,今后漂移即 CI 红
 
 - [ ] AUDIT-P3-3 [P3] crossagent 参考代理的生产卫生
 
