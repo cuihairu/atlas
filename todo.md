@@ -12,7 +12,7 @@
 
 - [x] AUDIT-P2-3 [P2] registry/public 口请求体无上限:可信但会出错的调用方可内存放大 — 已修 commit 750de9a:新增 BodyCapMiddleware(默认 1 MiB,超限 413 `PAYLOAD_TOO_LARGE`,限内请求体原样回注,limit=0 可关),挂 registry+public 两口(Admin 口沿用审计中间件 2 MiB 上限);413 错误码行 api.md en/zh 改写覆盖两口两档;bodycap_test 3 例(超限拒/限内全量透传/0 关限);go build/vet/lint 0 issues、httpapi+cmd/atlas 包绿、docs build exit 0
 
-- [ ] AUDIT-P3-1 [P3] 注释宣称代码不具备的安全性质
+- [x] AUDIT-P3-1 [P3] 注释宣称代码不具备的安全性质 — 已修 commit f984178:选「真实现」路线而非改措辞——新增 constantTimeLookup 对每个已配置凭据走 `subtle.ConstantTimeCompare`(无短路,时序不泄漏命中项),AdminAuth API key 与 RegistryAuth 服务 token 两处查找一并换掉(注释宣称的性质现为代码事实);测试 TestConstantTimeLookup 7 形态(3 命中/1 未配置/空串/大小写敏感/短变体)+ 空集必拒;make lint 0 issues、httpapi 包绿
 
 - [ ] AUDIT-P3-2 [P3] README:169 "50 business endpoints" vs 实测 55
 
