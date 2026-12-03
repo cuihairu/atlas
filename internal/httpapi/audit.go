@@ -8,6 +8,7 @@ package httpapi
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -16,6 +17,15 @@ import (
 
 	"github.com/cuihairu/atlas/internal/audit"
 )
+
+// maxRequestBody bounds how much of a mutating request's body the audit
+// middleware will read. Handlers always receive the body INTACT up to this
+// bound — only the audit capture is truncated to the per-entry maxBody, so
+// large-but-legitimate payloads (e.g. a cross-server config spanning
+// hundreds of servers) are never corrupted by the change record. Bodies
+// beyond the bound are rejected with 413 instead of a misleading
+// downstream decode failure.
+const maxRequestBody = 2 << 20 // 2 MiB
 
 // AuditEntry is one recorded Admin API operation.
 type AuditEntry struct {
@@ -83,21 +93,29 @@ func (w *auditStatusWriter) WriteHeader(code int) {
 func (a *AuditLog) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Capture the payload of mutating requests (the change record);
-		// reads have no diff to record.
-		var body []byte
+		// reads have no diff to record. The handler chain receives the
+		// full body — the per-entry maxBody truncation applies only to
+		// the captured copy recorded below, never to what handlers see.
+		var full []byte
+		oversized := false
 		if isMutating(r.Method) && r.Body != nil {
-			buf, err := io.ReadAll(io.LimitReader(r.Body, int64(a.maxBody)+1))
+			buf, err := io.ReadAll(io.LimitReader(r.Body, int64(maxRequestBody)+1))
 			if err == nil {
-				if len(buf) > a.maxBody {
-					buf = buf[:a.maxBody]
-				}
-				body = buf
+				oversized = len(buf) > maxRequestBody
+				full = buf
 				r.Body = io.NopCloser(bytes.NewReader(buf))
 			}
 		}
 
 		sw := &auditStatusWriter{ResponseWriter: w, status: http.StatusOK}
-		next.ServeHTTP(sw, r)
+		if oversized {
+			// Reject oversized payloads here with an explicit status so
+			// clients get 413 instead of a misleading decode error.
+			writeError(sw, http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE",
+				fmt.Sprintf("request body exceeds %d bytes", maxRequestBody))
+		} else {
+			next.ServeHTTP(sw, r)
+		}
 
 		actor := ActorFrom(r.Context())
 		entry := AuditEntry{
@@ -108,13 +126,18 @@ func (a *AuditLog) Middleware(next http.Handler) http.Handler {
 			Status: sw.status,
 			Query:  r.URL.RawQuery,
 		}
-		if len(body) > 0 {
-			// Keep valid JSON as-is; anything else (broken payloads) is
-			// wrapped as a string so the audit entry itself always marshals.
-			if json.Valid(body) {
-				entry.Body = json.RawMessage(body)
+		if len(full) > 0 {
+			// The change record is a truncated copy of the payload; keep
+			// valid JSON as-is, and wrap anything else (truncated or broken
+			// payloads) as a string so the entry itself always marshals.
+			captured := full
+			if len(captured) > a.maxBody {
+				captured = captured[:a.maxBody]
+			}
+			if json.Valid(captured) {
+				entry.Body = json.RawMessage(captured)
 			} else {
-				if raw, err := json.Marshal(string(body)); err == nil {
+				if raw, err := json.Marshal(string(captured)); err == nil {
 					entry.Body = raw
 				}
 			}
