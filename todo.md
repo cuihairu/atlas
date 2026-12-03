@@ -18,7 +18,7 @@
 
 - [x] AUDIT-P3-3 [P3] crossagent 参考代理的生产卫生 — 已修 commit 0487ebf:包注释 + 启动日志明确标注 reference implementation / not a production game-server agent;`-registry-token` 真正接线(经 sdk Options.RegistryToken 落到 register/heartbeat/unregister/config 四条 REST 与 gRPC metadata);`-ctl-token` bearer 门控 `/ctl/*`(空 token=演示敞开,配了即 401,`subtle.ConstantTimeCompare`);http.Server 四档超时(ReadHeader 5s/Read 10s/Write 10s/Idle 60s);两条回归——TestCtlGuardGatesCtlSubtree(空/无/错 token/错 scheme/正确 5 形态)+ TestCtlHandlersMountedOnGuardedMux(源码扫描,防 `/ctl` 路由注册回外层 mux 绕过守卫:本单实证 `bus-reset`/`bus-off`/`status` 三条正是从外层 mux 直通,已一并迁入 ctlMux);make lint 0 issues、crossagent 包 -race 绿
 
-- [ ] AUDIT-P3-4 [P3] 运行时字符串中英夹杂
+- [x] AUDIT-P3-4 [P3] 运行时字符串中英夹杂 — 已修 commit 3c6c215:五处英文运行时串尾挂的中文括注全部清掉(model/crossserver.go 分组校验两条报错「拓扑为准…」→ 英文完整表述、routing/service.go 四条诊断 reason「(需要 %s)」→ "(needs %s)"、metrics/queue.go 捕获环 help 行、handlers.go Warning 头「维护中」、crossagent 日志「(补拉)」);tags.go 预置标签、demoagents 演示舰队、storetest 夹具属产品数据**有意保留**;docs/scenarios.md 与 zh 镜像引用的 REGISTRATION_FORBIDDEN 响应示例同步更新;routing 诊断测试对 reason 的精确断言随改(routing/service_test.go:182);全量 go build/vet/test 43 包绿 + make lint 0 issues
 
 - [ ] AUDIT-P3-5 [P3] go.mod:12 钉在 `google.golang.org/grpc v1.86.0-dev`
 
