@@ -54,7 +54,12 @@ Atlas 官方提供两个 APISIX 网关插件（源码与单元测试在
    （:8082 API Key + RBAC）与注册面（:8081 Service Token，支持
    [mTLS](/zh/security)）各自独立鉴权，与玩家身份头无关——即便网关被穿透，
    伪造的玩家身份头也碰不到内部端口。
-3. **内部服务调用建议 mTLS / 签名身份**（registry 已支持 mTLS，见
+3. **对象级授权归属在网关的路由策略，不在 Atlas。** Atlas 不复验角色属主（账号维度随请求本身传递），
+   因此任何能触达目录写端点（`POST/PATCH/DELETE /v1/directory/characters/*`）的玩家 token
+   都可以篡改任意玩家的角色——水平越权。目录写属游戏服：它们持 Service Token 直连注册口
+   （:8081），从不经过玩家网关；所以参考路由必须按方法/路径限制调用方类别（下文 `object_auth`），
+   该限制是生产要求，不是可选加固。
+4. **内部服务调用建议 mTLS / 签名身份**（registry 已支持 mTLS，见
    [安全模型](/zh/security)），不依赖裸 Header 作为服务身份。
 
 ## 安装
@@ -107,6 +112,11 @@ plugins:
     strip_token: true
     accounts:
       demo-token-alice: 1001
+    object_auth:                 # 调用方类别守卫（信任规则第 3 条）：玩家 token
+      # 不得触达游戏服专属的目录写
+      methods: [POST, PUT, PATCH, DELETE]
+      paths: ["/v1/directory/characters/*"]
+      reject_code: 403
   atlas-ratelimit:
     groups:
       - { prefix: /v1/routing,   rate: 1000, window: 60 }
@@ -128,6 +138,7 @@ plugins:
 | `accounts` | — | token → account id 静态映射；生产环境应替换为自身 token 服务的校验（插件提供挂载点，业务无侵入） |
 | `required` | `true` | 缺 token / 未知 token 返回 401；`false` 时匿名放行（Directory 浏览类接口） |
 | `strip_token` | `false` | 转发前剥离玩家 token 头 |
+| `object_auth` | 关 | 调用方类别守卫（信任规则第 3 条，见 [security.md](security.md)）：列出的 methods 永不触达列出的 paths（`*` 通配），与 token 是否有效无关，默认 403。`paths` 为空即视为关闭——生产路由必须配置 |
 
 ### atlas-ratelimit
 

@@ -21,6 +21,7 @@ function mock.ctx(opts)
         var = {
             uri = opts.uri or "/v1/discovery/servers",
             remote_addr = opts.remote_addr or "10.0.0.9",
+            request_method = opts.method or "GET",
         },
     }
 end
@@ -74,6 +75,7 @@ function mock.install(opts)
                 return out
             end,
             set_header = function(ctx, name, value) ctx.injected[name] = value end,
+            get_method = function(ctx) return ctx.var.request_method end,
         },
         response = {
             exit = function(code, body)

@@ -53,7 +53,13 @@ owned by APISIX; Atlas does not re-validate tokens, and currently does not read 
    (:8082 API Key + RBAC) and the registry plane (:8081 Service Token, with
    [mTLS](/security) support) authenticate independently and have nothing to do with the player identity header — even if the gateway is breached,
    a forged player identity header cannot reach the internal ports.
-3. **Internal service calls should prefer mTLS / signed identity** (registry already supports mTLS; see
+3. **Object-level authorization is owned by the gateway's route policy, not by Atlas.** Because Atlas does not re-verify
+   character ownership (the account dimension travels in the request itself), any player token that can reach a directory
+   write endpoint (`POST/PATCH/DELETE /v1/directory/characters/*`) can tamper with any player's character — a horizontal
+   privilege issue. Directory writes belong to game servers, which call the registry port (:8081) directly with a service
+   token and never traverse the player gateway; therefore the reference route must restrict the caller class per
+   method/path with `object_auth` (below), and that restriction is a production requirement, not a hardening extra.
+4. **Internal service calls should prefer mTLS / signed identity** (registry already supports mTLS; see
    [Security Model](/security)) rather than relying on bare headers as service identity.
 
 ## Installation
@@ -106,6 +112,11 @@ plugins:
     strip_token: true
     accounts:
       demo-token-alice: 1001
+    object_auth:                 # caller-class guard (trust rule 3): player tokens
+      # must not reach the game-server directory writes
+      methods: [POST, PUT, PATCH, DELETE]
+      paths: ["/v1/directory/characters/*"]
+      reject_code: 403
   atlas-ratelimit:
     groups:
       - { prefix: /v1/routing,   rate: 1000, window: 60 }
@@ -127,6 +138,7 @@ plugins:
 | `accounts` | — | Static token → account id mapping; in production, replace with your own token service's validation (the plugin provides the hook point, with no business intrusion) |
 | `required` | `true` | Missing token / unknown token returns 401; with `false`, anonymous requests pass (Directory browse-style endpoints) |
 | `strip_token` | `false` | Strip the player token header before forwarding |
+| `object_auth` | off | Caller-class guard (trust rule 3, [security.md](security.md)): `methods` never reach `paths` (`*` wildcard) regardless of token validity, default 403. Off unless `paths` is non-empty — configure it on every production route |
 
 ### atlas-ratelimit
 

@@ -1086,6 +1086,8 @@ Admin RBAC：`ATLAS_ADMIN_ROLES` 以 `key:role` 逗号列表授权（`admin`/`op
 2. 认证策略（token 过期、刷新、黑名单）在网关层集中管理
 3. Atlas 减少一次 JWT 解析的开销
 
+**对象级授权归属在同一层。** Atlas 不复验调用方对所写角色的属主关系：账号维度随请求本身传递，角色 ID 又可经公开读端点枚举。目录写（`POST/PATCH/DELETE /v1/directory/characters/*`）因此是游戏服调用——游戏服持 Service Token 直连注册口（:8081）——把目录写转发给玩家调用方的网关路由会暴露水平越权（任意已认证玩家可改/删任意玩家的角色）。这一边界由网关路由策略负责：按调用方类别限制方法/路径，例如 [apisix.md](apisix.md) 的 APISIX `object_auth` 守卫。
+
 **开发模式**
 
 所有认证配置为空时，对应端点完全开放。这是为了本地开发方便，**生产环境必须配置**。

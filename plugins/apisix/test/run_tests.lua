@@ -116,6 +116,94 @@ run("auth: strip_token clears the player header", function()
     assert_eq(mock.state.last_cleared, "X-Player-Token", "header cleared")
 end)
 
+-- ── atlas-auth object_auth (object-level authorization) ──────────
+
+local oa_conf = {
+    token_header = "X-Player-Token",
+    account_header = "X-Atlas-Player-ID",
+    accounts = { ["tok-42"] = 42 },
+    required = true,
+    object_auth = {
+        methods = { "POST", "PUT", "PATCH", "DELETE" },
+        paths = { "/v1/directory/characters/*" },
+    },
+}
+
+run("object_auth: blocks player write to a guarded path", function()
+    mock.install()
+    local p = load("atlas-auth.lua")
+    local ctx = mock.ctx({
+        method = "PATCH",
+        uri = "/v1/directory/characters/5001",
+        headers = { ["X-Player-Token"] = "tok-42" },
+    })
+    local exited = mock.capture_exit(p.access, oa_conf, ctx)
+    assert_eq(exited and exited.code, 403, "blocked with 403")
+    assert_eq(ctx.injected["X-Atlas-Player-ID"], nil, "no identity injected for blocked call")
+end)
+
+run("object_auth: allows the same token to read", function()
+    mock.install()
+    local p = load("atlas-auth.lua")
+    local ctx = mock.ctx({
+        method = "GET",
+        uri = "/v1/directory/characters/5001",
+        headers = { ["X-Player-Token"] = "tok-42" },
+    })
+    local exited = mock.capture_exit(p.access, oa_conf, ctx)
+    assert_eq(exited, nil, "read passes the guard")
+    assert_eq(ctx.injected["X-Atlas-Player-ID"], "42", "identity still injected")
+end)
+
+run("object_auth: allows a write to an unguarded path", function()
+    mock.install()
+    local p = load("atlas-auth.lua")
+    local ctx = mock.ctx({
+        method = "POST",
+        uri = "/v1/directory/characters",
+        headers = { ["X-Player-Token"] = "tok-42" },
+    })
+    -- Default object_auth paths are explicit; a POST to an unlisted path
+    -- is not guarded, so the plugin proceeds normally.
+    local conf = {
+        token_header = "X-Player-Token",
+        account_header = "X-Atlas-Player-ID",
+        accounts = { ["tok-42"] = 42 },
+        required = true,
+        object_auth = { methods = { "POST" }, paths = { "/v1/routing/*" } },
+    }
+    local exited = mock.capture_exit(p.access, conf, ctx)
+    assert_eq(exited, nil, "write to unguarded path passes")
+    assert_eq(ctx.injected["X-Atlas-Player-ID"], "42", "identity injected")
+end)
+
+run("object_auth: guard fires without a token (caller-class, not auth)", function()
+    mock.install()
+    local p = load("atlas-auth.lua")
+    local ctx = mock.ctx({ method = "DELETE", uri = "/v1/directory/characters/5001" })
+    local exited = mock.capture_exit(p.access, oa_conf, ctx)
+    assert_eq(exited and exited.code, 403, "403 beats the missing-token 401")
+end)
+
+run("object_auth: empty paths list disables the guard", function()
+    mock.install()
+    local p = load("atlas-auth.lua")
+    local ctx = mock.ctx({
+        method = "POST",
+        uri = "/v1/directory/characters",
+        headers = { ["X-Player-Token"] = "tok-42" },
+    })
+    local conf = {
+        token_header = "X-Player-Token",
+        account_header = "X-Atlas-Player-ID",
+        accounts = { ["tok-42"] = 42 },
+        required = true,
+        object_auth = { methods = { "POST" }, paths = {} },
+    }
+    local exited = mock.capture_exit(p.access, conf, ctx)
+    assert_eq(exited, nil, "empty paths = no restriction")
+end)
+
 -- ── atlas-ratelimit ─────────────────────────────────────────────
 
 local rl_conf = {

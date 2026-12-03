@@ -48,6 +48,10 @@ plugins:
     strip_token: true
     accounts:
       demo-token-alice: 1001
+    object_auth:              # 对象级授权归属（见下表）：目录写属游戏服调用，
+      methods: [POST, PUT, PATCH, DELETE]   # 玩家 token 不得经公网口触达
+      paths: ["/v1/directory/characters/*"]
+      reject_code: 403
   atlas-ratelimit:
     groups:
       - { prefix: /v1/routing,   rate: 1000, window: 60 }
@@ -65,6 +69,7 @@ plugins:
 | `accounts` | — | token → account id 静态映射；生产环境应替换为自身 token 服务的校验（插件提供挂载点，业务无侵入） |
 | `required` | `true` | 缺 token / 未知 token 返回 401；`false` 时匿名放行（Directory 浏览类接口） |
 | `strip_token` | `false` | 转发前剥离玩家 token 头 |
+| `object_auth` | 关 | **对象级授权归属（AUDIT P2-1）**：网关负责调用方类别限制——列出的 methods 永不触达列出的 paths（`*` 通配），与 token 是否有效无关，默认返回 403。Atlas 自身不复验角色属主，公网口转发了目录写就会留下水平越权口子；目录写属游戏服（直连 ：8081 registry 口），生产路由必须配置本守卫 |
 
 ### atlas-ratelimit 配置
 

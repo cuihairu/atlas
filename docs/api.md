@@ -1057,6 +1057,8 @@ Client requests pass through a gateway (APISIX / Kong / Nginx) that has already 
 2. Auth policy (token expiry, refresh, blocklists) is managed centrally at the gateway layer
 3. Atlas saves one JWT parse per request
 
+**Object-level authorization has the same owner.** Atlas does not re-verify that the caller owns the character it is writing: the account dimension travels in the request itself, and character IDs are enumerable via the public read endpoints. Directory writes (`POST/PATCH/DELETE /v1/directory/characters/*`) are therefore game-server calls — game servers reach the registry port (:8081) directly with a service token — and a gateway that forwards them to player callers exposes horizontal privilege escalation (any authenticated player could modify or delete any player's character). The gateway route policy owns this boundary: restrict methods/paths per caller class, e.g. the APISIX `object_auth` guard in [apisix.md](apisix.md).
+
 **Development mode**
 
 With all auth configuration empty, the corresponding endpoints are fully open. This is for local development convenience — **production must configure them**.
