@@ -16,7 +16,7 @@
 
 - [x] AUDIT-P3-2 [P3] README:169 "50 business endpoints" vs 实测 55 — 已修 commit d461d1c:README.md / README.zh.md 双镜像改为 55 个 REST 端点(`internal/httpapi` 注册的 method+path 去重计数);并按报告「纳入例行复检」建议新增 TestReadmeEndpointCountsMatchSurface——直接解析 en/zh README 声称数并与 handlers.go 实际注册数比对,今后漂移即 CI 红
 
-- [ ] AUDIT-P3-3 [P3] crossagent 参考代理的生产卫生
+- [x] AUDIT-P3-3 [P3] crossagent 参考代理的生产卫生 — 已修 commit 0487ebf:包注释 + 启动日志明确标注 reference implementation / not a production game-server agent;`-registry-token` 真正接线(经 sdk Options.RegistryToken 落到 register/heartbeat/unregister/config 四条 REST 与 gRPC metadata);`-ctl-token` bearer 门控 `/ctl/*`(空 token=演示敞开,配了即 401,`subtle.ConstantTimeCompare`);http.Server 四档超时(ReadHeader 5s/Read 10s/Write 10s/Idle 60s);两条回归——TestCtlGuardGatesCtlSubtree(空/无/错 token/错 scheme/正确 5 形态)+ TestCtlHandlersMountedOnGuardedMux(源码扫描,防 `/ctl` 路由注册回外层 mux 绕过守卫:本单实证 `bus-reset`/`bus-off`/`status` 三条正是从外层 mux 直通,已一并迁入 ctlMux);make lint 0 issues、crossagent 包 -race 绿
 
 - [ ] AUDIT-P3-4 [P3] 运行时字符串中英夹杂
 
