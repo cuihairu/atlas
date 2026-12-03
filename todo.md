@@ -4,7 +4,7 @@
 
 > 2026-12-03 外部对抗审查(只读,结论:需返工)。逐条带 file:line 证据;报告在旗舰 scratch `audit-reports/atlas.md`。
 
-- [ ] AUDIT-P1-1 [P1] 审计中间件把截断后的请求体回注给处理器:>4KB 管理端写请求全部损坏(实证)
+- [x] AUDIT-P1-1 [P1] 审计中间件把截断后的请求体回注给处理器:>4KB 管理端写请求全部损坏(实证) — 已修 commit dc4f09e:处理器收到完整请求体(≤2MiB 全量透传),截断只作用于审计捕获副本;>2MiB 拒以 413 `PAYLOAD_TOO_LARGE`(新错误码入 api.md en/zh 错误表);回归测试 TestAuditMiddlewarePassesFullBodyToHandler(9854B PUT 处理器实收全量,旧码 4096B)+ TestAuditMiddlewareRejectsOversizedBody;go build/vet/lint 0 issues、httpapi 包绿、全量基线 43 包 exit 0
 
 - [ ] AUDIT-P2-1 [P2] 对象级授权在信任模型中无归属:公开口目录写可被任意已认证玩家横向滥用
 
