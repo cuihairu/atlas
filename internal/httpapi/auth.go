@@ -200,17 +200,39 @@ func ParseAdminRoles(raw string) (map[string]string, error) {
 // so the socket address (RemoteAddr) is used instead.
 func extractIP(r *http.Request, trustForwarded bool) string {
 	if trustForwarded {
-		// X-Forwarded-For: client, proxy1, proxy2
+		// X-Forwarded-For: <client-self-claim>, realClient, proxy1, proxy2
+		// The leftmost value is written by the connecting client and is
+		// forgeable, so it is skipped: with appending proxies (nginx
+		// proxy_add_x_forwarded_for, APISIX default) the trusted hop that
+		// this listener talks to reports itself as the rightmost entry, and
+		// any prefix the client appended stays on the left of the real
+		// address. A direct caller sending "X-Forwarded-For: 10.0.0.2"
+		// therefore never makes the listener believe it is 10.0.0.2.
 		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			parts := strings.Split(xff, ",")
-			return strings.TrimSpace(parts[0])
+			if ip := lastXFFEntry(xff); ip != "" {
+				return ip
+			}
 		}
+		// X-Real-IP carries a single value: a trusted proxy overwrites it, so
+		// it stays usable where X-Forwarded-For is absent.
 		if xri := r.Header.Get("X-Real-IP"); xri != "" {
 			return strings.TrimSpace(xri)
 		}
 	}
 	host, _, _ := net.SplitHostPort(r.RemoteAddr)
 	return host
+}
+
+// lastXFFEntry returns the rightmost non-empty entry of an
+// X-Forwarded-For header, or "" when the header carries no address.
+func lastXFFEntry(xff string) string {
+	parts := strings.Split(xff, ",")
+	for i := len(parts) - 1; i >= 0; i-- {
+		if ip := strings.TrimSpace(parts[i]); ip != "" {
+			return ip
+		}
+	}
+	return ""
 }
 
 // ipAllowed checks whether ip falls within any of the allowed CIDR ranges.

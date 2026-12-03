@@ -161,6 +161,40 @@ func TestExtractIPIgnoresForwardedWhenUntrusted(t *testing.T) {
 	}
 }
 
+// TestExtractIPTakesRightmostXFFEntry pins the AUDIT-P2-2 fix: with the trust
+// switch on, an appending reverse proxy (nginx proxy_add_x_forwarded_for,
+// APISIX default) puts the trusted hop's own address at the right end of the
+// header, and the client's self-claim stays leftmost. Resolving the rightmost
+// entry means a direct caller advertising a whitelisted address in
+// X-Forwarded-For never convinces the allowlist (or the rate-limit bucket)
+// that it is that address.
+func TestExtractIPTakesRightmostXFFEntry(t *testing.T) {
+	cases := map[string]string{
+		// Single trusted hop: the client forged the leftmost entry.
+		"10.0.0.2, 203.0.113.7": "203.0.113.7",
+		// Two trusted hops: the innermost hop reports itself.
+		"10.0.0.2, 203.0.113.7, 10.0.0.9": "10.0.0.9",
+		// Trailing commas / empty entries are skipped, not treated as an IP.
+		"10.0.0.2, 203.0.113.7, ": "203.0.113.7",
+		// A lone entry still resolves.
+		" 203.0.113.7 ": "203.0.113.7",
+	}
+	for xff, want := range cases {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.RemoteAddr = "10.0.0.1:1234"
+		r.Header.Set("X-Forwarded-For", xff)
+		if got := extractIP(r, true); got != want {
+			t.Errorf("extractIP(%q) = %q, want %q", xff, got, want)
+		}
+	}
+	if got := lastXFFEntry(""); got != "" {
+		t.Errorf("lastXFFEntry(\"\") = %q, want empty", got)
+	}
+	if got := lastXFFEntry(" , ,"); got != "" {
+		t.Errorf("lastXFFEntry(all empty) = %q, want empty", got)
+	}
+}
+
 // TestRateLimit_ForwardedHeaderBucketKeys pins the per-client bucket key:
 // untrusted (default) keys on the socket address so a spoofed XFF cannot
 // dodge the limit; trusted keys on the forwarded address.
