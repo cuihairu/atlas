@@ -6,9 +6,9 @@
 
 - [x] AUDIT-P1-1 [P1] 审计中间件把截断后的请求体回注给处理器:>4KB 管理端写请求全部损坏(实证) — 已修 commit dc4f09e:处理器收到完整请求体(≤2MiB 全量透传),截断只作用于审计捕获副本;>2MiB 拒以 413 `PAYLOAD_TOO_LARGE`(新错误码入 api.md en/zh 错误表);回归测试 TestAuditMiddlewarePassesFullBodyToHandler(9854B PUT 处理器实收全量,旧码 4096B)+ TestAuditMiddlewareRejectsOversizedBody;go build/vet/lint 0 issues、httpapi 包绿、全量基线 43 包 exit 0
 
-- [ ] AUDIT-P2-1 [P2] 对象级授权在信任模型中无归属:公开口目录写可被任意已认证玩家横向滥用
+- [x] AUDIT-P2-1 [P2] 对象级授权在信任模型中无归属:公开口目录写可被任意已认证玩家横向滥用 — 已修 commit 5638777:归属明确到「做玩家鉴权的层」——atlas-auth 插件新增 `object_auth` 调用方类别守卫(methods 永不触达 paths,`*` 通配,与 token 是否有效无关,默认 403,paths 空=关),参考路由 config-example.yaml/docs apisix.md 已接线目录写三条;信任规则新增第 3 条「对象级授权归属在网关路由策略、不在 Atlas」(en/zh apisix.md),api.md 信任模型段补归属说明(en/zh);lua 测试 13→18 例全绿(新增 5 例对象级守卫用例,mock 补 method 支持)
 
-- [ ] AUDIT-P2-2 [P2] `ATLAS_TRUST_FORWARDED_FOR=1` 信任的是 XFF 最左(客户端可伪造)条目
+- [x] AUDIT-P2-2 [P2] `ATLAS_TRUST_FORWARDED_FOR=1` 信任的是 XFF 最左(客户端可伪造)条目 — 已修 commit 3a36662:extractIP 改取 XFF **最右**非空条目(追加型代理下即最内可信跳自报的真实客户端地址,客户端自报值留在最左被跳过);直连场景伪造 `X-Forwarded-For: 白名单IP` 不再能骗过白名单与限流桶键;X-Real-IP 单值语义保留(可信代理覆写);空/全逗号头回退 socket 地址;新增 TestExtractIPTakesRightmostXFFEntry(4 形态 + 2 空边界),security.md en/zh env 表写明解析规则
 
 - [ ] AUDIT-P2-3 [P2] registry/public 口请求体无上限:可信但会出错的调用方可内存放大
 
