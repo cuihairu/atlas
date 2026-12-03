@@ -22,10 +22,17 @@
 //	GET  /ctl/status                        — current snapshot + counters
 //
 // The same listener serves POST /notify, the callback-mode signal URL.
+//
+// This is a reference implementation, not a production game-server agent:
+// it registers as a demo server, reports canned runtime numbers and exposes
+// fault-injection endpoints. It does demonstrate the production hygiene the
+// real agent needs — registry service-token authentication (-registry-token),
+// bounded listener timeouts, and an optional token gate on /ctl/*.
 package main
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -35,6 +42,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -50,17 +58,19 @@ import (
 
 func main() {
 	var (
-		serverID     = flag.String("server-id", "", "server id to register as (required)")
-		name         = flag.String("name", "", "display name")
-		region       = flag.String("region", "cn-east", "region")
-		atlasAddr    = flag.String("atlas", "http://127.0.0.1:8081", "atlas registry base URL")
-		notifyMode   = flag.String("notify-mode", "poll", "subscribe | callback | poll")
-		callbackAddr = flag.String("http", "", "agent listener addr (callback URL + /ctl endpoints), e.g. :9099")
-		publicURL    = flag.String("public-url", "", "externally reachable base of -http (callback mode), e.g. http://127.0.0.1:9099")
-		redisURL     = flag.String("redis-url", "redis://127.0.0.1:6379", "redis for subscribe mode")
-		pollInterval = flag.Duration("poll-interval", 15*time.Second, "fallback poll interval (0 disables)")
-		heartbeatIn  = flag.Duration("heartbeat-interval", 10*time.Second, "heartbeat interval")
-		verbose      = flag.Bool("v", false, "debug logging")
+		serverID      = flag.String("server-id", "", "server id to register as (required)")
+		name          = flag.String("name", "", "display name")
+		region        = flag.String("region", "cn-east", "region")
+		atlasAddr     = flag.String("atlas", "http://127.0.0.1:8081", "atlas registry base URL")
+		notifyMode    = flag.String("notify-mode", "poll", "subscribe | callback | poll")
+		callbackAddr  = flag.String("http", "", "agent listener addr (callback URL + /ctl endpoints), e.g. :9099")
+		publicURL     = flag.String("public-url", "", "externally reachable base of -http (callback mode), e.g. http://127.0.0.1:9099")
+		redisURL      = flag.String("redis-url", "redis://127.0.0.1:6379", "redis for subscribe mode")
+		pollInterval  = flag.Duration("poll-interval", 15*time.Second, "fallback poll interval (0 disables)")
+		heartbeatIn   = flag.Duration("heartbeat-interval", 10*time.Second, "heartbeat interval")
+		registryToken = flag.String("registry-token", "", "registry service token (ATLAS_REGISTRY_TOKENS counterpart); required when Atlas enforces registry auth")
+		ctlToken      = flag.String("ctl-token", "", "when set, /ctl/* requires Authorization: Bearer <token>")
+		verbose       = flag.Bool("v", false, "debug logging")
 	)
 	flag.Parse()
 	if *serverID == "" {
@@ -75,6 +85,7 @@ func main() {
 	}
 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
 	slog.SetDefault(log)
+	log.Info("atlas-crossagent reference agent: demo tool for config-center walk-throughs, not a production game server")
 
 	if *notifyMode != atlas.NotifyModeSubscribe && *notifyMode != atlas.NotifyModeCallback && *notifyMode != atlas.NotifyModePoll {
 		fmt.Fprintf(os.Stderr, "atlas-crossagent: invalid -notify-mode %q\n", *notifyMode)
@@ -110,9 +121,10 @@ func main() {
 	})
 
 	client, err := atlas.New(atlas.Options{
-		Addr:         *atlasAddr,
-		RegistryAddr: *atlasAddr,
-		HTTPClient:   httpClient,
+		Addr:          *atlasAddr,
+		RegistryAddr:  *atlasAddr,
+		HTTPClient:    httpClient,
+		RegistryToken: *registryToken,
 	})
 	if err != nil {
 		log.Error("client init failed", "error", err)
@@ -294,6 +306,9 @@ func main() {
 	}()
 
 	// Agent listener: /notify (callback mode) + /ctl/* (fault injection).
+	// The /ctl subtree mounts behind ctlGuard: the fault-injection verbs
+	// mutate agent state, so a deployment that exposes the listener beyond
+	// localhost gates them with -ctl-token instead of leaving them open.
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /notify", func(w http.ResponseWriter, r *http.Request) {
 		var sig struct {
@@ -312,7 +327,8 @@ func main() {
 	mux.HandleFunc("GET /notify", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprintln(w, "atlas-crossagent notify endpoint (POST)")
 	})
-	mux.HandleFunc("POST /ctl/failpull", func(w http.ResponseWriter, r *http.Request) {
+	ctlMux := http.NewServeMux()
+	ctlMux.HandleFunc("POST /ctl/failpull", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			On bool `json:"on"`
 		}
@@ -321,7 +337,7 @@ func main() {
 		log.Warn("FAULT INJECTION", "config_pull_failing", body.On)
 		_, _ = fmt.Fprintf(w, "failpull=%v\n", body.On)
 	})
-	mux.HandleFunc("POST /ctl/bus-reset", func(w http.ResponseWriter, r *http.Request) {
+	ctlMux.HandleFunc("POST /ctl/bus-reset", func(w http.ResponseWriter, r *http.Request) {
 		if err := busReset(); err != nil {
 			log.Error("bus reset failed", "error", err)
 			http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -329,12 +345,12 @@ func main() {
 		}
 		_, _ = fmt.Fprintln(w, "bus re-subscribed + re-pull triggered")
 	})
-	mux.HandleFunc("POST /ctl/bus-off", func(w http.ResponseWriter, r *http.Request) {
+	ctlMux.HandleFunc("POST /ctl/bus-off", func(w http.ResponseWriter, r *http.Request) {
 		busDrop()
 		log.Warn("FAULT INJECTION", "bus_subscription", "dropped")
 		_, _ = fmt.Fprintln(w, "bus subscription dropped (changes missed until /ctl/bus-reset)")
 	})
-	mux.HandleFunc("GET /ctl/status", func(w http.ResponseWriter, r *http.Request) {
+	ctlMux.HandleFunc("GET /ctl/status", func(w http.ResponseWriter, r *http.Request) {
 		cur := watcher.Current()
 		applied, idempotent, skipped, failures := watcher.Stats()
 		resp := map[string]any{
@@ -355,8 +371,16 @@ func main() {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(resp)
 	})
+	mux.Handle("/ctl/", ctlGuard(*ctlToken, ctlMux))
 
-	agentSrv := &http.Server{Addr: *callbackAddr, Handler: mux}
+	agentSrv := &http.Server{
+		Addr:              *callbackAddr,
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
 	go func() {
 		log.Info("agent listener up", "addr", *callbackAddr)
 		if err := agentSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -379,6 +403,25 @@ func main() {
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// ctlGuard gates the /ctl fault-injection subtree. An empty token keeps the
+// demo open (local walk-throughs need no setup); deployments that expose the
+// listener beyond localhost set -ctl-token, and requests without the matching
+// bearer token are rejected. Comparison runs in constant time so the gate
+// itself does not leak the token length prefix by prefix.
+func ctlGuard(token string, next http.Handler) http.Handler {
+	if token == "" {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		presented := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if subtle.ConstantTimeCompare([]byte(presented), []byte(token)) != 1 {
+			http.Error(w, "ctl token required", http.StatusUnauthorized)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
 
 // addressed reports whether a bus signal names this server. The receiver
 // list is computed by Atlas from the config before and after the change;
