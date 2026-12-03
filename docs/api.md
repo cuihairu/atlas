@@ -1081,7 +1081,7 @@ With all auth configuration empty, the corresponding endpoints are fully open. T
 | 404 | `CHARACTER_NOT_FOUND` | Character index entry doesn't exist |
 | 409 | `ALREADY_REGISTERED` | Registration conflict (reserved for future strict-validation scenarios) |
 | 409 | `SERVER_MANAGED_BY_CONFIG` | The registration target is owned by a server config file (see [server-config.md](server-config.md)) |
-| 413 | `PAYLOAD_TOO_LARGE` | Admin API request body exceeds 2 MiB; the audit middleware rejects it before dispatch (the audit change record is truncated, the handler body is not) |
+| 413 | `PAYLOAD_TOO_LARGE` | Request body exceeds the listener's bound and is rejected before dispatch: registry (`:8081`) and public (`:8080`) cap bodies at 1 MiB via the body-cap middleware, the Admin API caps them at 2 MiB via the audit middleware (the audit change record is truncated, the handler body is not) |
 | 429 | `RATE_LIMITED` | The built-in token-bucket rate limiter tripped (longest path-prefix match × client IP, see [security.md](security.md)); APISIX gateway-layer limiting is an optional layer on top |
 | 503 | `STORAGE_UNAVAILABLE` | Health check `/readyz` only: storage unreachable; data endpoints return 500 `INTERNAL` on storage errors |
 

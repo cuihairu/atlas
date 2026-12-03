@@ -621,7 +621,13 @@ func main() {
 	// CORS outermost: preflight clears before anything else, and only for
 	// origins ATLAS_CORS_ORIGINS explicitly allows (empty config = no CORS
 	// headers at all).
-	publicHandler := httpapi.CORSMiddleware(cfg.CORSAllowedOrigins)(httpapi.Tracing(logger)(httpapi.Spans()(publicMux)))
+	// Body cap: registry/public are trusted-but-fallible callers, so an
+	// oversized JSON payload is rejected with 413 instead of buffered whole
+	// into memory. (Admin is bounded by the audit middleware instead.)
+	publicHandler := httpapi.CORSMiddleware(cfg.CORSAllowedOrigins)(
+		httpapi.Tracing(logger)(
+			httpapi.Spans()(
+				httpapi.BodyCapMiddleware(httpapi.DefaultBodyLimit())(publicMux))))
 	publicSrv := &http.Server{
 		Addr:         cfg.HTTPAddr,
 		Handler:      publicHandler,
@@ -639,7 +645,10 @@ func main() {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	})
-	var regHandler http.Handler = http.Handler(regMux)
+	// Body cap mirrors the public listener: a registry token is shared by
+	// every game server, so one misbehaving server must not be able to pin
+	// memory with an unbounded body.
+	var regHandler http.Handler = httpapi.BodyCapMiddleware(httpapi.DefaultBodyLimit())(regMux)
 	if len(regTokens) > 0 || len(regIPs) > 0 {
 		regHandler = httpapi.RegistryAuth(httpapi.RegistryAuthConfig{
 			Tokens:            regTokens,

@@ -1110,7 +1110,7 @@ Admin RBAC：`ATLAS_ADMIN_ROLES` 以 `key:role` 逗号列表授权（`admin`/`op
 | 404 | `CHARACTER_NOT_FOUND` | 角色索引不存在 |
 | 409 | `ALREADY_REGISTERED` | 注册冲突（保留给未来的强校验场景） |
 | 409 | `SERVER_MANAGED_BY_CONFIG` | 注册对象由服务器配置文件托管（见 [server-config.md](server-config.md)） |
-| 413 | `PAYLOAD_TOO_LARGE` | Admin API 请求体超过 2 MiB；审计中间件在分发前拒绝（审计变更记录是截断副本，处理器收到的请求体完整） |
+| 413 | `PAYLOAD_TOO_LARGE` | 请求体超出该监听口的上限、在分发前拒绝：registry（:8081）与 public（:8080）由 body-cap 中间件限 1 MiB，Admin API 由审计中间件限 2 MiB（审计变更记录是截断副本，处理器收到的请求体完整） |
 | 429 | `RATE_LIMITED` | 触发内置令牌桶限流（按最长路径前缀 × 客户端 IP，见 [security.md](security.md)）；APISIX 网关层限流为可选叠加 |
 | 503 | `STORAGE_UNAVAILABLE` | 仅健康检查 `/readyz`：存储不可达；数据端点存储错误返回 500 `INTERNAL` |
 
