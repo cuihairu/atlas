@@ -317,7 +317,7 @@ func (s *Service) Diagnose(ctx context.Context, req Request) (*Diagnosis, error)
 			// when strict matched nothing at all.
 			switch {
 			case srv.Status != req.Status:
-				v.Reason = fmt.Sprintf("status=%s (需要 %s)", srv.Status, req.Status)
+				v.Reason = fmt.Sprintf("status=%s (needs %s)", srv.Status, req.Status)
 			case blocked[srv.ID] != nil:
 				if blocked[srv.ID].Active(now) {
 					v.Reason = "maintenance_window=active"
@@ -325,11 +325,11 @@ func (s *Service) Diagnose(ctx context.Context, req Request) (*Diagnosis, error)
 					v.Reason = "maintenance_window=upcoming"
 				}
 			case req.Region != "" && srv.Region != req.Region:
-				v.Reason = fmt.Sprintf("region=%s (需要 %s)", srv.Region, req.Region)
+				v.Reason = fmt.Sprintf("region=%s (needs %s)", srv.Region, req.Region)
 			case req.Version != "" && srv.Version != req.Version:
-				v.Reason = fmt.Sprintf("version=%s (需要 %s)", srv.Version, req.Version)
+				v.Reason = fmt.Sprintf("version=%s (needs %s)", srv.Version, req.Version)
 			case req.Platform != "" && srv.Platform != req.Platform:
-				v.Reason = fmt.Sprintf("platform=%s (需要 %s)", srv.Platform, req.Platform)
+				v.Reason = fmt.Sprintf("platform=%s (needs %s)", srv.Platform, req.Platform)
 			default:
 				v.Reason = "no match"
 			}

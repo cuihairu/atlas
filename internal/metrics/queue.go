@@ -98,7 +98,7 @@ func newQueueCollector(p store.QueueStatusProvider) prometheus.Collector {
 		),
 		captureEntries: prometheus.NewDesc(
 			"atlas_store_queue_capture_entries",
-			"Instructions in the replay capture ring (排障回放用, bounded).",
+			"Instructions in the replay capture ring (bounded, for troubleshooting).",
 			nil, nil,
 		),
 	}

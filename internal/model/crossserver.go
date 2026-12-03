@@ -280,9 +280,9 @@ func ValidateCrossServerSpec(spec CrossServerSpec) error {
 		}
 		switch {
 		case len(outside) > 0:
-			return fmt.Errorf("groups[%d] %q: servers %v are not in any topology cluster — declare the cluster membership first (拓扑为准，分组受拓扑约束)", i, g.ID, outside)
+			return fmt.Errorf("groups[%d] %q: servers %v are not in any topology cluster — declare the cluster membership first (the topology is authoritative; group membership must follow it)", i, g.ID, outside)
 		case len(spanning) > 0:
-			return fmt.Errorf("groups[%d] %q: servers %v span clusters %q + others — a group must sit inside ONE cluster (拓扑为准，分组受拓扑约束；跨拓扑请拆成多个分组)", i, g.ID, spanning, cluster)
+			return fmt.Errorf("groups[%d] %q: servers %v span clusters %q + others — a group must sit inside ONE cluster (the topology is authoritative; split cross-topology members into separate groups)", i, g.ID, spanning, cluster)
 		}
 	}
 	for key := range spec.Features {

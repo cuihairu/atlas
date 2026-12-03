@@ -579,7 +579,7 @@ func (h *Handler) handleCreateCharacter(w http.ResponseWriter, r *http.Request) 
 	if verdict.Warn {
 		// Warn mode: the request proceeds; the standard Warning header (and
 		// the log line) carry the notice.
-		w.Header().Set("Warning", `299 atlas "server under maintenance (维护中)"`)
+		w.Header().Set("Warning", `299 atlas "server under maintenance"`)
 		h.logger.Warn("character created on server in maintenance (warn mode)",
 			"server_id", req.ServerID, "account_id", req.AccountID)
 	}

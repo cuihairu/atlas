@@ -297,7 +297,7 @@ func main() {
 					continue
 				}
 				if hbFailed.CompareAndSwap(true, false) {
-					log.Info("heartbeat recovered — re-pulling config (补拉)")
+					log.Info("heartbeat recovered — re-pulling config")
 					watcher.Notify()
 				}
 				log.Debug("heartbeat", "status", res.Status)

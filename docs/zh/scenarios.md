@@ -53,7 +53,7 @@ curl -s localhost:8080/v1/discovery/servers/game-1001 | jq .tags
 curl -X POST localhost:8080/v1/directory/characters -H 'Content-Type: application/json' \
      -d '{"account_id":424242,"server_id":"game-1001","character_id":90001,"name":"demo"}'
 # HTTP 403 {"error":{"code":"REGISTRATION_FORBIDDEN",
-#        "message":"server game-1001 does not accept new characters (禁止注册)"}}
+#        "message":"server game-1001 does not accept new characters"}}
 
 # 摘除 → 恢复注册
 curl -X DELETE localhost:8082/v1/admin/servers/game-1001/tags/no_register

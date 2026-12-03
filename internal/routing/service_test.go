@@ -179,7 +179,7 @@ func TestDiagnoseMirrorsRecommendPipeline(t *testing.T) {
 		t.Errorf("eu-1 rank = %d, want 2", v.Rank)
 	}
 	// Rejected servers keep their reason instead of vanishing.
-	if v := verdicts["na-1"]; v.Rank != 0 || v.Reason != "region=na (需要 eu)" {
+	if v := verdicts["na-1"]; v.Rank != 0 || v.Reason != "region=na (needs eu)" {
 		t.Errorf("na-1 verdict = %+v, want rejected with region reason", v)
 	}
 	if v := verdicts["eu-maint"]; v.Rank != 0 || v.Eligible {

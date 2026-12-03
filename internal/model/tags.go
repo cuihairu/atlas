@@ -174,14 +174,14 @@ func HasTag(tags []ServerTag, code string) bool {
 func (s *Server) RegistrationBlocked(warnOnly bool) (code, message string) {
 	if HasTag(s.Tags, TagNoRegister) {
 		return "REGISTRATION_FORBIDDEN",
-			fmt.Sprintf("server %s does not accept new characters (禁止注册)", s.ID)
+			fmt.Sprintf("server %s does not accept new characters", s.ID)
 	}
 	if s.InMaintenance() {
 		if warnOnly {
 			return "", ""
 		}
 		return "SERVER_IN_MAINTENANCE",
-			fmt.Sprintf("server %s is under maintenance (维护中)", s.ID)
+			fmt.Sprintf("server %s is under maintenance", s.ID)
 	}
 	return "", ""
 }
