@@ -10,7 +10,7 @@ Atlas 的性能目标由它的位置决定：它坐在**所有玩家登录路径
 | 语言 | Go（标准库 `net/http`，Go 1.22+ 方法路由） | 编译型、goroutine 承载扇入、部署物是单个静态二进制 |
 | PostgreSQL 驱动 | pgx v5 原生（扩展协议 + `pgxpool`） | 预编译语句 + 二进制传输省去每次解析；连接池内建 |
 | Redis | go-redis v9，hash + pipeline | 运行时视图（心跳）是天然 KV，`HSET`+`EXPIRE` 一条管线单 RTT |
-| gRPC | google.golang.org/grpc（钉 v1.86.0-dev） | 跨语言 SDK 共用同一套服务定义；版本钉死避免供应链漂移 |
+| gRPC | google.golang.org/grpc（钉 v1.85.0 正式版） | 跨语言 SDK 共用同一套服务定义；版本钉死避免供应链漂移 |
 | Kafka | segmentio/kafka-go | 纯 Go 无 cgo——容器镜像不依赖系统库，交叉构建不受累 |
 | 管理台 | React + antd（静态产物） | 管理台不打进服务进程，API 进程零前端开销 |
 

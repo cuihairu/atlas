@@ -16,7 +16,7 @@ numbers come from [Benchmarks](/benchmarks) (reproduction commands are there;
 | Language | Go (standard library `net/http`, Go 1.22+ method routing) | Compiled, goroutines absorb fan-in, and the deployable is a single static binary |
 | PostgreSQL driver | pgx v5 native (extended protocol + `pgxpool`) | Prepared statements + binary transfer avoid re-parsing every time; pooling built in |
 | Redis | go-redis v9, hash + pipeline | The runtime view (heartbeats) is a natural KV, and `HSET`+`EXPIRE` is one pipeline in a single RTT |
-| gRPC | google.golang.org/grpc (pinned to v1.86.0-dev) | Cross-language SDKs share one set of service definitions; pinning avoids supply-chain drift |
+| gRPC | google.golang.org/grpc (pinned to v1.85.0 stable) | Cross-language SDKs share one set of service definitions; pinning avoids supply-chain drift |
 | Kafka | segmentio/kafka-go | Pure Go without cgo — the container image depends on no system libraries, and cross-builds stay painless |
 | Dashboard | React + antd (static build) | The dashboard is not bundled into the service process, so the API process carries zero frontend overhead |
 

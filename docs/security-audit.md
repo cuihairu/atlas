@@ -38,6 +38,11 @@ low-severity hardening recommendation is on record.**
   `v1.86.0-dev` via Dependabot PR #6 (which carries the fix and released the
   pseudo-version pin, pulling `protobuf v1.36.12` along with it). After the fix
   `govulncheck` passes and all test gates pass.
+- 2026-12-03: repinned to the **stable** `v1.85.0`. The `-dev` line existed only because
+  Dependabot promoted the fixing pseudo-version to the rolling development tag, and a
+  `go.mod` pin on `v1.86.0-dev` tracks an unreleased moving target. The advisory's
+  fixed point for the 1.85 line is a prerelease of v1.85.0, so the numbered release sits
+  beyond it; `govulncheck ./...` reports no vulnerabilities at `v1.85.0`.
 - Residual (unfixable, unreachable): **GO-2026-5932** — `golang.org/x/crypto/openpgp`
   is deprecated and no longer maintained (`Found in v0.57.0`, `Fixed in: N/A`). Atlas
   does not import `openpgp`, and govulncheck judges it as "present at module level but
