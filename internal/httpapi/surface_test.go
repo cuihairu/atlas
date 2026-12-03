@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -149,4 +150,43 @@ func missing(a, b []string) []string {
 		return []string{"(none)"}
 	}
 	return []string{strings.Join(out, ", ")}
+}
+
+// readmeEndpointPatterns match the endpoint count each README mirror claims
+// in the API quick reference. The counts are asserted against the surface
+// registered in handlers.go so a new endpoint cannot quietly outgrow the
+// documented number (AUDIT-P3-2: the en/zh claims were pinned at 50 while
+// the surface had grown to 55).
+var (
+	readmeENPattern = regexp.MustCompile(`Atlas exposes (\d+) REST endpoints`)
+	readmeZHPattern = regexp.MustCompile(`Atlas 当前暴露 (\d+) 个 REST 端点`)
+)
+
+func TestReadmeEndpointCountsMatchSurface(t *testing.T) {
+	src, err := os.ReadFile("handlers.go")
+	if err != nil {
+		t.Fatalf("read handlers.go: %v", err)
+	}
+	got := len(routePattern.FindAllStringSubmatch(string(src), -1))
+
+	for path, pattern := range map[string]*regexp.Regexp{
+		"../../README.md":    readmeENPattern,
+		"../../README.zh.md": readmeZHPattern,
+	} {
+		blob, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		m := pattern.FindSubmatch(blob)
+		if m == nil {
+			t.Fatalf("%s: the stated endpoint count is gone or reworded; update readmeENPattern/readmeZHPattern", path)
+		}
+		n, err := strconv.Atoi(string(m[1]))
+		if err != nil {
+			t.Fatalf("%s: unparseable endpoint count: %v", path, err)
+		}
+		if n != got {
+			t.Errorf("%s claims %d endpoints, handlers.go registers %d; update the claim on purpose", path, n, got)
+		}
+	}
 }
