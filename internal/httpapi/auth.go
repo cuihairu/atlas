@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
 	"log/slog"
@@ -95,7 +96,8 @@ type AuthConfig struct {
 // all /v1/admin/* routes.
 //
 // Checks run in order: IP whitelist first (cheap), then API key
-// (constant-time comparison), then role. The resolved Actor is stored in the
+// (constant-time comparison against every configured key, see
+// constantTimeLookup), then role. The resolved Actor is stored in the
 // request context for downstream audit logging.
 func AdminAuth(cfg AuthConfig) func(http.Handler) http.Handler {
 	hasKeys := len(cfg.APIKeys) > 0
@@ -127,7 +129,7 @@ func AdminAuth(cfg AuthConfig) func(http.Handler) http.Handler {
 						"Authorization: Bearer <key> header is required")
 					return
 				}
-				if _, ok := cfg.APIKeys[key]; !ok {
+				if !constantTimeLookup(cfg.APIKeys, key) {
 					cfg.Logger.Warn("admin: invalid api key",
 						"path", r.URL.Path,
 					)
@@ -247,6 +249,25 @@ func ipAllowed(ipStr string, allowed []*net.IPNet) bool {
 		}
 	}
 	return false
+}
+
+// constantTimeLookup reports whether key belongs to the accepted-credential
+// set, comparing against every entry with subtle.ConstantTimeCompare. A map
+// lookup alone would short-circuit at the hit position, so the timing leaks
+// which entry matched; comparing all entries on a fixed path keeps that from
+// happening, at a cost proportional to the configured credential count (the
+// operator's choice, not an attacker-controlled one).
+func constantTimeLookup(set map[string]struct{}, key string) bool {
+	if len(set) == 0 {
+		return false
+	}
+	matched := 0
+	for candidate := range set {
+		if len(candidate) == len(key) {
+			matched |= subtle.ConstantTimeCompare([]byte(candidate), []byte(key))
+		}
+	}
+	return matched == 1
 }
 
 // extractBearerToken pulls the token from "Authorization: Bearer <token>".

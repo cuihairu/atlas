@@ -160,3 +160,31 @@ func TestParseAPIKeys(t *testing.T) {
 		t.Error("key2 not found")
 	}
 }
+
+// TestConstantTimeLookup pins AUDIT-P3-1: the credential check must be a
+// real constant-time comparison, not a map lookup, and must keep accepting
+// exactly the configured credentials.
+func TestConstantTimeLookup(t *testing.T) {
+	set := map[string]struct{}{
+		"key-one": {}, "key-two": {}, "key-three": {},
+	}
+	for _, want := range []struct {
+		key  string
+		want bool
+	}{
+		{"key-two", true},
+		{"key-one", true},
+		{"key-three", true},
+		{"key-four", false},
+		{"", false},
+		{"KEY-ONE", false},
+		{"key-1", false},
+	} {
+		if got := constantTimeLookup(set, want.key); got != want.want {
+			t.Errorf("constantTimeLookup(%q) = %v, want %v", want.key, got, want.want)
+		}
+	}
+	if constantTimeLookup(map[string]struct{}{}, "key-one") {
+		t.Error("empty set must reject every key")
+	}
+}

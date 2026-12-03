@@ -61,7 +61,7 @@ func RegistryAuth(cfg RegistryAuthConfig) func(http.Handler) http.Handler {
 						"Authorization: Bearer <token> or X-Atlas-Token header is required")
 					return
 				}
-				if _, ok := cfg.Tokens[token]; !ok {
+				if !constantTimeLookup(cfg.Tokens, token) {
 					cfg.Logger.Warn("registry: invalid token",
 						"path", r.URL.Path,
 					)
