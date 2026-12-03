@@ -1,5 +1,27 @@
 # TODO
 
+## 对抗审查发现(2026-12-03)
+
+> 2026-12-03 外部对抗审查(只读,结论:需返工)。逐条带 file:line 证据;报告在旗舰 scratch `audit-reports/atlas.md`。
+
+- [ ] AUDIT-P1-1 [P1] 审计中间件把截断后的请求体回注给处理器:>4KB 管理端写请求全部损坏(实证)
+
+- [ ] AUDIT-P2-1 [P2] 对象级授权在信任模型中无归属:公开口目录写可被任意已认证玩家横向滥用
+
+- [ ] AUDIT-P2-2 [P2] `ATLAS_TRUST_FORWARDED_FOR=1` 信任的是 XFF 最左(客户端可伪造)条目
+
+- [ ] AUDIT-P2-3 [P2] registry/public 口请求体无上限:可信但会出错的调用方可内存放大
+
+- [ ] AUDIT-P3-1 [P3] 注释宣称代码不具备的安全性质
+
+- [ ] AUDIT-P3-2 [P3] README:169 "50 business endpoints" vs 实测 55
+
+- [ ] AUDIT-P3-3 [P3] crossagent 参考代理的生产卫生
+
+- [ ] AUDIT-P3-4 [P3] 运行时字符串中英夹杂
+
+- [ ] AUDIT-P3-5 [P3] go.mod:12 钉在 `google.golang.org/grpc v1.86.0-dev`
+
 需求清单（2026-11-05 整理）：每条需求一行；已交付项保留一条证据（commit hash + 测试结果）；叙事、符号、括注补充已删，历史明细见 git 历史与 docs/review/、docs/审计-文档一致性.md。
 
 ## 已交付
