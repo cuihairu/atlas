@@ -3,6 +3,8 @@
 ## 对抗审查发现(2026-12-03)
 
 > 2026-12-03 外部对抗审查(只读,结论:需返工)。逐条带 file:line 证据;报告在旗舰 scratch `audit-reports/atlas.md`。
+>
+> **本区 9 条已闭环(2026-12-03)。**
 
 - [x] AUDIT-P1-1 [P1] 审计中间件把截断后的请求体回注给处理器:>4KB 管理端写请求全部损坏(实证) — 已修 commit dc4f09e:处理器收到完整请求体(≤2MiB 全量透传),截断只作用于审计捕获副本;>2MiB 拒以 413 `PAYLOAD_TOO_LARGE`(新错误码入 api.md en/zh 错误表);回归测试 TestAuditMiddlewarePassesFullBodyToHandler(9854B PUT 处理器实收全量,旧码 4096B)+ TestAuditMiddlewareRejectsOversizedBody;go build/vet/lint 0 issues、httpapi 包绿、全量基线 43 包 exit 0
 
@@ -20,7 +22,7 @@
 
 - [x] AUDIT-P3-4 [P3] 运行时字符串中英夹杂 — 已修 commit 3c6c215:五处英文运行时串尾挂的中文括注全部清掉(model/crossserver.go 分组校验两条报错「拓扑为准…」→ 英文完整表述、routing/service.go 四条诊断 reason「(需要 %s)」→ "(needs %s)"、metrics/queue.go 捕获环 help 行、handlers.go Warning 头「维护中」、crossagent 日志「(补拉)」);tags.go 预置标签、demoagents 演示舰队、storetest 夹具属产品数据**有意保留**;docs/scenarios.md 与 zh 镜像引用的 REGISTRATION_FORBIDDEN 响应示例同步更新;routing 诊断测试对 reason 的精确断言随改(routing/service_test.go:182);全量 go build/vet/test 43 包绿 + make lint 0 issues
 
-- [ ] AUDIT-P3-5 [P3] go.mod:12 钉在 `google.golang.org/grpc v1.86.0-dev`
+- [x] AUDIT-P3-5 [P3] go.mod:12 钉在 `google.golang.org/grpc v1.86.0-dev` — 已修 commit 133b69e:改钉**正式版** `v1.85.0`(`-dev` 线来历:GO-2026-6443 修复先以伪版本锁定,Dependabot PR #6 又把它推到滚动 `v1.86.0-dev` 开发标签,go.mod 跟随未发布移动目标);查证 vuln.go.dev 官方 ranges——1.85 线修复点 `1.85.0-dev.0.20260825072537-93e31b48545e` 是 v1.85.0 的预发布版,编号正式版在修复点之后;证据:`govulncheck ./...` 无漏洞 + 全量 `go build ./... && go vet ./... && go test ./...` exit 0 + make lint 0 issues + docs build 绿;performance.md(security-audit.md en/zh)依赖表与审计记录四镜像同步
 
 需求清单（2026-11-05 整理）：每条需求一行；已交付项保留一条证据（commit hash + 测试结果）；叙事、符号、括注补充已删，历史明细见 git 历史与 docs/review/、docs/审计-文档一致性.md。
 
