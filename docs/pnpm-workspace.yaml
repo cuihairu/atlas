@@ -4,6 +4,10 @@ overrides:
   vite@<6.4.5: 6.4.5
   katex@<0.18.2: 0.18.2
   esbuild@<0.25.0: 0.25.0
+  # dompurify <3.5.0 (GHSA-hrxw-jjj6-2g2j, high) and <3.4.18
+  # (GHSA-qm7q-q8h9-jg8q, medium) reach dev docs only through mermaid, which
+  # declares ^3.3.3 — 3.5.1 clears both advisories inside that range.
+  dompurify@<3.5.0: 3.5.1
 
 onlyBuiltDependencies:
   # pnpm >=10 refuses to install until esbuild's postinstall is approved.
