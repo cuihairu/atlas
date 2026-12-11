@@ -9,6 +9,8 @@ overrides:
   # declares ^3.3.3 — 3.5.1 clears both advisories inside that range.
   dompurify@<3.5.0: 3.5.1
 
-onlyBuiltDependencies:
-  # pnpm >=10 refuses to install until esbuild's postinstall is approved.
-  - esbuild
+allowBuilds:
+  # pnpm 12 renamed the approval key to allowBuilds (the old
+  # onlyBuiltDependencies list is no longer honoured), and fails the install
+  # with ERR_PNPM_IGNORED_BUILDS until esbuild's postinstall is approved.
+  esbuild: true
