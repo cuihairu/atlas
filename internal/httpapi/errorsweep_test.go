@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/cuihairu/atlas/internal/admin"
 	"github.com/cuihairu/atlas/internal/crossserver"
@@ -152,8 +153,11 @@ func TestBatchMaintenanceWindowsReportsPerServerFailure(t *testing.T) {
 	ts := setupFailingServer(t)
 	defer ts.Close()
 
+	// end_at must stay ahead of the implicit start_at (= now): a hardcoded
+	// date turns this test into a time bomb once that date passes.
+	endAt := time.Now().UTC().Add(time.Hour).Format(time.RFC3339)
 	resp := doRequest(t, ts, "POST", "/v1/admin/maintenance-windows/batch",
-		`{"server_ids":["srv-1","srv-2"],"end_at":"2027-01-01T01:00:00Z"}`)
+		`{"server_ids":["srv-1","srv-2"],"end_at":"`+endAt+`"}`)
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("batch windows: expected 200 multi-outcome, got %d", resp.StatusCode)
